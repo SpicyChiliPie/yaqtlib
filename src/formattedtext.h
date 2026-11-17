@@ -37,7 +37,10 @@ struct FormattedTextEntity {
         MentionName,
         CustomEmoji,
         MediaTimestamp,
-        DateTime
+        DateTime,
+        Subscript,
+        Superscript,
+        Marked
     };
 
     FormattedTextEntity(Type type, const QVariant &typeData = {});
@@ -82,6 +85,8 @@ public:
     FormattedText(const QVariantMap &formattedText, Ignore ignore = Ignore::None);
 
     virtual void setFormattedText(const QVariantMap &text, Ignore ignore = Ignore::None);
+    // Converts a RichText tree (used in rich messages and instant views) into plain text with entities
+    virtual void setRichText(const QVariantMap &richText);
 
     void argFrom(const QString &text);
 
@@ -91,6 +96,7 @@ public:
     QString parse(bool escape = true) const;
 
     static QString getPlainFor(const QVariantMap &formattedText);
+    static QString getPlainForRichText(const QVariantMap &richText);
     static QString getPlainEscapedFor(const QString &text);
     inline static QString getPlainEscapedFor(const QVariantMap &formattedText) {
         return getPlainEscapedFor(getPlainFor(formattedText));
@@ -135,6 +141,7 @@ public:
     void setTdLibWrapper(TDLibWrapper *tdLibWrapper);
     Q_INVOKABLE void setFormattedText(const FormattedText &formattedText);
     Q_INVOKABLE virtual void setFormattedText(const QVariantMap &text, Ignore ignore = Ignore::None) override;
+    Q_INVOKABLE virtual void setRichText(const QVariantMap &richText) override;
 
     virtual inline bool isFull() const override { return true; }
     virtual inline int getCustomEmojiSize() const override { return customEmojiSize; }

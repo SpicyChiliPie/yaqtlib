@@ -195,6 +195,7 @@ void TDLibWrapper::initializeTDLibReceiver() {
     connect(tdLibReceiver, &TDLibReceiver::messageLinkInfoReceived, this, &TDLibWrapper::messageLinkInfoReceived);
     connect(tdLibReceiver, &TDLibReceiver::newMessageReceived, this, &TDLibWrapper::newMessageReceived);
     connect(tdLibReceiver, &TDLibReceiver::messageReceived, this, &TDLibWrapper::messageReceived);
+    connect(tdLibReceiver, &TDLibReceiver::richMessageReceived, this, &TDLibWrapper::richMessageReceived);
     connect(tdLibReceiver, &TDLibReceiver::messageSendSucceeded, this, &TDLibWrapper::messageSendSucceeded);
     connect(tdLibReceiver, &TDLibReceiver::activeNotificationsUpdated, this, &TDLibWrapper::activeNotificationsUpdated);
     connect(tdLibReceiver, &TDLibReceiver::notificationGroupUpdated, this, &TDLibWrapper::notificationGroupUpdated);
@@ -650,6 +651,16 @@ void TDLibWrapper::getMessage(qlonglong chatId, qlonglong messageId, QObject *re
         {CHAT_ID, chatId},
         {MESSAGE_ID, messageId}
     }, receiver, slot);
+}
+
+void TDLibWrapper::getFullRichMessage(qlonglong chatId, qlonglong messageId, const QVariant &extra) {
+    LOG("Retrieving full rich message" << chatId << messageId);
+    sendRequest({
+        {_TYPE, "getFullRichMessage"},
+        {CHAT_ID, chatId},
+        {MESSAGE_ID, messageId},
+        {_EXTRA, extra}
+    });
 }
 
 void TDLibWrapper::getMessageLinkInfo(const QString &url) {

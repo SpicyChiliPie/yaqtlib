@@ -47,6 +47,7 @@ namespace {
     const QString MESSAGE_CONTENT_TYPE_CALL("messageCall");
     const QString MESSAGE_CONTENT_TYPE_GROUP_CALL("messageGroupCall");
     const QString MESSAGE_CONTENT_TYPE_CONTACT("messageContact");
+    const QString MESSAGE_CONTENT_TYPE_RICH_MESSAGE("messageRichMessage");
 
     const QString TYPE_PLAIN_TEXT("plainText");
     const QString TEXT_ENTITY("textEntity");
@@ -64,6 +65,82 @@ namespace {
     const QRegularExpression AT_METION_ID_RE("\\@(?<type>\\d+)\\((?<text>[^\\)]+)\\)");
 
     const QString WIDTH("width");
+
+    void appendRichTextPlain(const QVariant &richText, QStringList &texts) {
+        const QString text = FormattedText::getPlainForRichText(richText.toMap()).trimmed();
+        if (!text.isEmpty()) texts.append(text);
+    }
+
+    void appendRichBlockCaption(const QVariantMap &block, QStringList &texts) {
+        const QVariantMap caption = block.value(CAPTION).toMap();
+        if (!caption.isEmpty())
+            appendRichTextPlain(caption.value(TEXT), texts);
+    }
+
+    void appendRichBlocksPlain(const QVariantList &blocks, QStringList &texts);
+
+    // Collects plain text from a rich message block for previews and copying
+    void collectRichBlockTexts(const QVariantMap &block, QStringList &texts) {
+        const QString type = block.value(_TYPE).toString();
+
+        if (type == "pageBlockParagraph" || type == "pageBlockSectionHeading" || type == "pageBlockPreformatted"
+                || type == "pageBlockPullQuote" || type == "pageBlockExpandableBlockQuote" || type == "pageBlockThinking") {
+            appendRichTextPlain(block.value(TEXT), texts);
+        } else if (type == "pageBlockHeader") {
+            appendRichTextPlain(block.value("header"), texts);
+        } else if (type == "pageBlockSubheader") {
+            appendRichTextPlain(block.value("subheader"), texts);
+        } else if (type == "pageBlockKicker") {
+            appendRichTextPlain(block.value("kicker"), texts);
+        } else if (type == "pageBlockFooter") {
+            appendRichTextPlain(block.value("footer"), texts);
+        } else if (type == "pageBlockTitle") {
+            appendRichTextPlain(block.value(TITLE), texts);
+        } else if (type == "pageBlockSubtitle") {
+            appendRichTextPlain(block.value("subtitle"), texts);
+        } else if (type == "pageBlockList") {
+            const QVariantList items = block.value("items").toList();
+            for (const QVariant &item : items)
+                appendRichBlocksPlain(item.toMap().value("blocks").toList(), texts);
+        } else if (type == "pageBlockBlockQuote") {
+            appendRichBlocksPlain(block.value("blocks").toList(), texts);
+            appendRichTextPlain(block.value("credit"), texts);
+        } else if (type == "pageBlockDetails") {
+            appendRichTextPlain(block.value("header"), texts);
+            appendRichBlocksPlain(block.value("blocks").toList(), texts);
+        } else if (type == "pageBlockTable") {
+            const QVariantList rows = block.value("cells").toList();
+            for (const QVariant &row : rows) {
+                const QVariantList cells = row.toList();
+                for (const QVariant &cell : cells) {
+                    const QVariantMap cellMap = cell.toMap();
+                    if (!cellMap.isEmpty())
+                        appendRichTextPlain(cellMap.value(TEXT), texts);
+                }
+            }
+            appendRichTextPlain(block.value(CAPTION), texts);
+        } else if (type == "pageBlockMathematicalExpression") {
+            const QString expression = block.value("expression").toString().trimmed();
+            if (!expression.isEmpty()) texts.append(expression);
+        } else if (type == "pageBlockCollage" || type == "pageBlockSlideshow" || type == "pageBlockEmbeddedPost") {
+            appendRichBlocksPlain(block.value("blocks").toList(), texts);
+        } else if (type == "pageBlockButtonRow") {
+            const QVariantList buttons = block.value("buttons").toList();
+            for (const QVariant &button : buttons)
+                appendRichTextPlain(button.toMap().value(TEXT), texts);
+        }
+
+        if (type == "pageBlockPhoto" || type == "pageBlockVideo" || type == "pageBlockAnimation"
+                || type == "pageBlockAudio" || type == "pageBlockDocument" || type == "pageBlockVoiceNote"
+                || type == "pageBlockMap" || type == "pageBlockEmbedded" || type == "pageBlockCollage"
+                || type == "pageBlockSlideshow" || type == "pageBlockEmbeddedPost")
+            appendRichBlockCaption(block, texts);
+    }
+
+    void appendRichBlocksPlain(const QVariantList &blocks, QStringList &texts) {
+        for (const QVariant &block : blocks)
+            collectRichBlockTexts(block.toMap(), texts);
+    }
 }
 
 Utilities::Utilities(TDLibWrapper *tdLibWrapper, QObject *parent) :
@@ -161,6 +238,17 @@ QVariantMap Utilities::getMessageContentFormattedText(const QVariantMap &message
     if (contentType == MESSAGE_CONTENT_TYPE_TEXT)
         return messageContent.value(TEXT).toMap();
     return messageContent.value(CAPTION).toMap();
+}
+
+QString Utilities::getRichMessageText(const QVariantMap &messageContent) {
+    const QVariantMap richMessage = messageContent.value(MESSAGE).toMap();
+    QStringList texts;
+    appendRichBlocksPlain(richMessage.value("blocks").toList(), texts);
+    return texts.join("\n");
+}
+
+QString Utilities::getRichTextPlain(const QVariantMap &richText) {
+    return FormattedText::getPlainForRichText(richText);
 }
 
 QString Utilities::getServiceMessageText(const QVariantMap &messageContent, MessageSender messageSender, const QString &forumTopicName, bool inForumTopic) const {
@@ -396,6 +484,10 @@ FormattedText Utilities::getMessagePreview(const QVariantMap &messageContent, bo
         return getMessageCallText(messageContent, outgoing);
     if (contentType == MESSAGE_CONTENT_TYPE_GROUP_CALL)
         return getMessageGroupCallText(messageContent, outgoing);
+    if (contentType == MESSAGE_CONTENT_TYPE_RICH_MESSAGE) {
+        const QString text = getRichMessageText(messageContent);
+        return text.isEmpty() ? tr("Rich message") : FormattedText(text);
+    }
 
     // Formatted
     FormattedText caption(getMessageContentFormattedText(messageContent), formattedIgnore);
@@ -540,7 +632,8 @@ bool Utilities::messageContentIsService(const QString &contentType) {
         MESSAGE_CONTENT_TYPE_STAKE_DICE,
         MESSAGE_CONTENT_TYPE_CALL,
         MESSAGE_CONTENT_TYPE_GROUP_CALL,
-        MESSAGE_CONTENT_TYPE_CONTACT
+        MESSAGE_CONTENT_TYPE_CONTACT,
+        MESSAGE_CONTENT_TYPE_RICH_MESSAGE
     };
     return !nonServiceContentTypes.contains(contentType);
 }
