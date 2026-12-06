@@ -2224,6 +2224,8 @@ QString TDLibWrapper::getSearchMessagesFilterType(SearchMessagesFilter filter) {
         return "searchMessagesFilterVoiceAndVideoNote";
     case SearchMessagesFilterVoiceNote:
         return "searchMessagesFilterVoiceNote";
+    case SearchMessagesFilterPoll:
+        return "searchMessagesFilterPoll";
     }
 
     return "searchMessagesFilterEmpty";
@@ -2266,6 +2268,8 @@ TDLibWrapper::SearchMessagesFilter TDLibWrapper::getSearchMessagesFilterForType(
         return SearchMessagesFilterVoiceAndVideoNote;
     if (type == "searchMessagesFilterVoiceNote")
         return SearchMessagesFilterVoiceNote;
+    if (type == "searchMessagesFilterPoll")
+        return SearchMessagesFilterPoll;
 
     return SearchMessagesFilterEmpty;
 }

@@ -759,6 +759,8 @@ bool Utilities::messageContentTypeMatchesSearchFilter(const QString &contentType
         return contentType == MESSAGE_CONTENT_TYPE_VOICE_NOTE || contentType == MESSAGE_CONTENT_TYPE_VIDEO_NOTE;
     case TDLibWrapper::SearchMessagesFilterVoiceNote:
         return contentType == MESSAGE_CONTENT_TYPE_VOICE_NOTE;
+    case TDLibWrapper::SearchMessagesFilterPoll:
+        return contentType == MESSAGE_CONTENT_TYPE_POLL;
     default:
         return true;
     }

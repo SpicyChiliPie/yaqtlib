@@ -137,7 +137,8 @@ public:
         SearchMessagesFilterVideo,
         SearchMessagesFilterVideoNote,
         SearchMessagesFilterVoiceAndVideoNote,
-        SearchMessagesFilterVoiceNote
+        SearchMessagesFilterVoiceNote,
+        SearchMessagesFilterPoll
     };
     Q_ENUM(SearchMessagesFilter)
 
