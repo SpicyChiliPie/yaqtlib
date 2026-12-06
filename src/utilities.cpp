@@ -776,6 +776,8 @@ bool Utilities::messageMatchesSearchFilter(const QVariantMap &message, TDLibWrap
         return message.value(CONTAINS_UNREAD_MENTION).toBool();
     case TDLibWrapper::SearchMessagesFilterUnreadReaction:
         return !message.value(UNREAD_REACTIONS).toList().isEmpty();
+    case TDLibWrapper::SearchMessagesFilterUnreadPollVote:
+        return !message.value(CONTAINS_UNREAD_POLL_VOTES).toBool();
     case TDLibWrapper::SearchMessagesFilterUrl:
         return !message.value(CONTENT).toMap().value(LINK_PREVIEW).toMap().isEmpty();
     default:

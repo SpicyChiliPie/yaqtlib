@@ -2212,6 +2212,8 @@ QString TDLibWrapper::getSearchMessagesFilterType(SearchMessagesFilter filter) {
         return "searchMessagesFilterUnreadMention";
     case SearchMessagesFilterUnreadReaction:
         return "searchMessagesFilterUnreadReaction";
+    case SearchMessagesFilterUnreadPollVote:
+        return "searchMessagesFilterUnreadPollVote";
     case SearchMessagesFilterUrl:
         return "searchMessagesFilterUrl";
     case SearchMessagesFilterVideo:
@@ -2252,6 +2254,8 @@ TDLibWrapper::SearchMessagesFilter TDLibWrapper::getSearchMessagesFilterForType(
         return SearchMessagesFilterUnreadMention;
     if (type == "searchMessagesFilterUnreadReaction")
         return SearchMessagesFilterUnreadReaction;
+    if (type == "searchMessagesFilterUnreadPollVote")
+        return SearchMessagesFilterUnreadPollVote;
     if (type == "searchMessagesFilterUrl")
         return SearchMessagesFilterUrl;
     if (type == "searchMessagesFilterVideo")

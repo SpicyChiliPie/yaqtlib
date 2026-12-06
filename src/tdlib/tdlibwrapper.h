@@ -132,6 +132,7 @@ public:
         SearchMessagesFilterPinned,
         SearchMessagesFilterUnreadMention,
         SearchMessagesFilterUnreadReaction,
+        SearchMessagesFilterUnreadPollVote,
         SearchMessagesFilterUrl,
         SearchMessagesFilterVideo,
         SearchMessagesFilterVideoNote,
