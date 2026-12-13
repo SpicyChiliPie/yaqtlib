@@ -82,6 +82,12 @@ void JumpableMessagesModel::handleMessagesReceived(int extra, const QVariantList
     UpdateType fromUpdate = static_cast<UpdateType>(extra);
     LOG("Received messages" << fromUpdate << messages.size() << totalCount);
 
+    // UpdateInitial doesn't need to explicitly be in waitingFor if messages is empty
+    if (!this->waitingFor.value(fromUpdate) && !(fromUpdate == UpdateInitial && this->messages.isEmpty())) {
+        LOG("New messages but not relevant" << fromUpdate);
+        return;
+    }
+
     auto notifyMessagesLoaded = [&]() {
         this->waitingFor.insert(fromUpdate, false);
         this->handlePrepareMessagesReceived(totalCount, fromUpdate); // emits loadingChanged() as well (through endReachedChanged)
@@ -89,10 +95,10 @@ void JumpableMessagesModel::handleMessagesReceived(int extra, const QVariantList
         emit messagesReceived(totalCount, fromSliceUpdate);
     };
 
-    if (messages.size() == 0) {
+    if (messages.isEmpty()) {
         LOG("No additional messages loaded, notifying chat UI...");
         notifyMessagesLoaded();
-    } else if (this->waitingFor.value(fromUpdate) || this->messages.size() == 0) {
+    } else {
         QList<MessageData*> addedMessages;
         bool reloadNeeded = handleInsertMessages(messages, addedMessages);
 
@@ -105,8 +111,7 @@ void JumpableMessagesModel::handleMessagesReceived(int extra, const QVariantList
             LOG("Messages loaded, notifying chat UI...");
             notifyMessagesLoaded();
         }
-    } else
-        LOG("New messages but not relevant");
+    }
 
     this->waitingFor.insert(fromUpdate, false);
 }

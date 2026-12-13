@@ -105,7 +105,6 @@ void ChatPhotosModel::processChatPhoto(const QVariantMap &photo) {
     }
 
     LOG("Loading initial slice");
-    this->waitingFor.insert(UpdateInitial, true);
     endReached = true;
     loadMessages(UpdateInitial);
 }
