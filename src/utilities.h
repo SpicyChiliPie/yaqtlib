@@ -42,6 +42,8 @@ public:
     Q_INVOKABLE static QString enhanceMessageText(const QVariantMap &formattedText, bool ignoreEntities = false, bool escapeReserved = true);
 
     Q_INVOKABLE static QVariantMap getMessageContentFormattedText(const QVariantMap &messageContent);
+    Q_INVOKABLE static QString getRichMessageText(const QVariantMap &messageContent);
+    Q_INVOKABLE static QString getRichTextPlain(const QVariantMap &richText);
     Q_INVOKABLE static QVariantMap getMainAlbumMessage(const QVariantList &messages, bool ignoreDocumentsAudios = true);
     QString getServiceMessageText(const QVariantMap &messageContent, MessageSender messageSender, const QString &forumTopicName = {}, bool inForumTopic = false) const;
     Q_INVOKABLE QString getServiceMessageText(const QVariantMap &message, const QString &forumTopicName = {}, bool inForumTopic = false) const;

@@ -133,6 +133,12 @@ QPair<QString, QString> PositionedFormattedTextEntity::getHtmlTags(const QString
         return {"<s>", "</s>"};
     case Type::Underline:
         return {"<u>", "</u>"};
+    case Type::Subscript:
+        return {"<sub>", "</sub>"};
+    case Type::Superscript:
+        return {"<sup>", "</sup>"};
+    case Type::Marked:
+        return {"<mark>", "</mark>"};
     case Type::Spoiler:
         if (typeData.toBool()) return {}; // Spoiler is revealed
         return {"<a class=\"spoiler\" href=\"revealSpoiler://" + QString::number(index) + "\">", A_TAG_END};
@@ -225,6 +231,155 @@ void FormattedText::setFormattedText(const QVariantMap &text, Ignore ignore) {
 
         entities.append(entity);
     }
+}
+
+namespace {
+    // Converts a rich text tree (RichText) into plain text with positioned entities,
+    // so that it can be rendered with the same machinery as regular formatted text
+    struct RichTextBuilder {
+        QString plainText;
+        QList<PositionedFormattedTextEntity> entities;
+        bool hasFormatting = false;
+
+        void appendFormatted(const QVariantMap &richText, FormattedTextEntity::Type type, const QVariant &typeData = {}) {
+            const int start = plainText.length();
+            appendChildren(richText);
+
+            const int length = plainText.length() - start;
+            if (length <= 0) return;
+
+            entities.append(PositionedFormattedTextEntity(start, length, type, typeData));
+            hasFormatting = true;
+        }
+
+        void appendPlain(const QString &text) {
+            plainText += text;
+        }
+
+        void appendChildren(const QVariantMap &richText) {
+            const QVariant text = richText.value(TEXT);
+            if (text.type() == QVariant::Map)
+                appendRichText(text.toMap());
+        }
+
+        void appendLinked(const QVariantMap &richText, const QString &url) {
+            if (url.isEmpty())
+                appendChildren(richText);
+            else
+                appendFormatted(richText, FormattedTextEntity::Type::TextUrl, url);
+        }
+
+        void appendRichText(const QVariantMap &richText) {
+            if (richText.isEmpty()) return;
+
+            const QString type = richText.value(_TYPE).toString();
+
+            if (type == "richTextPlain") {
+                appendPlain(richText.value(TEXT).toString());
+            } else if (type == "richTexts") {
+                const QVariantList texts = richText.value("texts").toList();
+                for (const QVariant &text : texts)
+                    appendRichText(text.toMap());
+            } else if (type == "richTextBold") {
+                appendFormatted(richText, FormattedTextEntity::Type::Bold);
+            } else if (type == "richTextItalic") {
+                appendFormatted(richText, FormattedTextEntity::Type::Italic);
+            } else if (type == "richTextUnderline") {
+                appendFormatted(richText, FormattedTextEntity::Type::Underline);
+            } else if (type == "richTextStrikethrough") {
+                appendFormatted(richText, FormattedTextEntity::Type::Strikethrough);
+            } else if (type == "richTextSpoiler") {
+                appendFormatted(richText, FormattedTextEntity::Type::Spoiler, false);
+            } else if (type == "richTextSubscript") {
+                appendFormatted(richText, FormattedTextEntity::Type::Subscript);
+            } else if (type == "richTextSuperscript") {
+                appendFormatted(richText, FormattedTextEntity::Type::Superscript);
+            } else if (type == "richTextMarked") {
+                appendFormatted(richText, FormattedTextEntity::Type::Marked);
+            } else if (type == "richTextFixed") {
+                appendFormatted(richText, FormattedTextEntity::Type::Code);
+            } else if (type == "richTextDateTime") {
+                appendFormatted(richText, FormattedTextEntity::Type::DateTime);
+            } else if (type == "richTextUrl") {
+                appendLinked(richText, richText.value(URL).toString());
+            } else if (type == "richTextEmailAddress") {
+                appendLinked(richText, "mailto:" + richText.value("email_address").toString());
+            } else if (type == "richTextPhoneNumber") {
+                appendLinked(richText, "tel:" + richText.value("phone_number").toString());
+            } else if (type == "richTextMention") {
+                appendFormatted(richText, FormattedTextEntity::Type::Mention);
+            } else if (type == "richTextMentionName") {
+                appendFormatted(richText, FormattedTextEntity::Type::MentionName, richText.value(USER_ID).toLongLong());
+            } else if (type == "richTextHashtag") {
+                appendFormatted(richText, FormattedTextEntity::Type::Hashtag);
+            } else if (type == "richTextCashtag") {
+                appendFormatted(richText, FormattedTextEntity::Type::Cashtag);
+            } else if (type == "richTextBotCommand") {
+                appendFormatted(richText, FormattedTextEntity::Type::BotCommand);
+            } else if (type == "richTextBankCardNumber") {
+                appendFormatted(richText, FormattedTextEntity::Type::BankCardNumber);
+            } else if (type == "richTextCustomEmoji") {
+                const int start = plainText.length();
+                appendPlain(richText.value("alternative_text").toString());
+
+                const int length = plainText.length() - start;
+                if (length > 0) {
+                    entities.append(PositionedFormattedTextEntity(start, length, FormattedTextEntity::Type::CustomEmoji,
+                                                                 richText.value(CUSTOM_EMOJI_ID).toLongLong()));
+                    hasFormatting = true;
+                }
+            } else if (type == "richTextMathematicalExpression") {
+                // TODO: render properly (e.g. with a LaTeX renderer) instead of showing the source
+                const int start = plainText.length();
+                appendPlain(richText.value("expression").toString());
+
+                const int length = plainText.length() - start;
+                if (length > 0) {
+                    entities.append(PositionedFormattedTextEntity(start, length, FormattedTextEntity::Type::Code));
+                    hasFormatting = true;
+                }
+            } else if (type == "richTextButton") {
+                const QVariantMap button = richText.value("button").toMap();
+                const QVariantMap buttonType = button.value(TYPE).toMap();
+                if (buttonType.value(_TYPE).toString() == "inlineKeyboardButtonTypeUrl")
+                    appendLinked(button, buttonType.value(URL).toString());
+                else
+                    appendFormatted(button, FormattedTextEntity::Type::Bold);
+            } else if (type == "richTextAnchorLink") {
+                appendLinked(richText, richText.value(URL).toString());
+            } else if (type == "richTextReferenceLink") {
+                appendLinked(richText, richText.value(URL).toString());
+            } else if (type == "richTextAnchor"
+                       || type == "richTextIcon") {
+                // Invisible in a chat message
+            } else {
+                // richTextReference, richTextDiff, richTextTonAddress and unknown types: keep the text part only
+                appendChildren(richText);
+            }
+        }
+    };
+}
+
+void FormattedText::setRichText(const QVariantMap &richText) {
+    RichTextBuilder builder;
+    builder.appendRichText(richText);
+
+    this->plainText = builder.plainText;
+    this->entities = builder.entities;
+    this->needsRichText = builder.hasFormatting;
+
+    customEmojiIds.clear();
+    const QList<PositionedFormattedTextEntity> &entityList = entities;
+    for (const PositionedFormattedTextEntity &entity : entityList) {
+        if (entity.type == FormattedTextEntity::Type::CustomEmoji)
+            customEmojiIds.append(entity.typeData.toString());
+    }
+}
+
+QString FormattedText::getPlainForRichText(const QVariantMap &richText) {
+    RichTextBuilder builder;
+    builder.appendRichText(richText);
+    return builder.plainText;
 }
 
 void FormattedText::addInsertionsToFor(QList<Insertion> &insertions, const QString &original, const QString &replacement) const {
@@ -356,6 +511,14 @@ void FullFormattedText::setFormattedText(const FormattedText &formattedText) {
 void FullFormattedText::setFormattedText(const QVariantMap &text, Ignore ignore) {
     bool prevNeedsRichText = needsRichText;
     FormattedText::setFormattedText(text, ignore);
+    emit parsedTextChanged();
+    processCustomEmojis();
+    if (prevNeedsRichText != needsRichText) emit needsRichTextChanged();
+}
+
+void FullFormattedText::setRichText(const QVariantMap &richText) {
+    bool prevNeedsRichText = needsRichText;
+    FormattedText::setRichText(richText);
     emit parsedTextChanged();
     processCustomEmojis();
     if (prevNeedsRichText != needsRichText) emit needsRichTextChanged();

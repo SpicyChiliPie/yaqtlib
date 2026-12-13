@@ -278,6 +278,7 @@ public:
     Q_INVOKABLE void forwardMessages(qlonglong chatId, const QString &fromChatId, const QVariantList &messageIds, const QVariantMap &topicId = {}, bool sendCopy = false, bool removeCaption = false);
     Q_INVOKABLE void getMessage(qlonglong chatId, qlonglong messageId);
     void getMessage(qlonglong chatId, qlonglong messageId, QObject *receiver, ResponseSlot slot);
+    Q_INVOKABLE void getFullRichMessage(qlonglong chatId, qlonglong messageId, const QVariant &extra);
     Q_INVOKABLE void getMessageLinkInfo(const QString &url);
     Q_INVOKABLE void getCallbackQueryAnswer(qlonglong chatId, qlonglong messageId, const QVariantMap &payload);
     Q_INVOKABLE void getChatSponsoredMessages(qlonglong chatId);
@@ -502,6 +503,7 @@ signals:
     void copyToDownloadsSuccessful(const QString &fileName, const QString &filePath);
     void copyToDownloadsError();
     void messageReceived(qlonglong chatId, qlonglong messageId, const QVariantMap &message, const QString &extra);
+    void richMessageReceived(const QVariantMap &richMessage, const QVariant &extra);
     void messageSendSucceeded(qlonglong chatId, qlonglong oldMessageId, qlonglong messageId, const QVariantMap &message);
     void activeNotificationsUpdated(const QVariantList &notificationGroups);
     void notificationGroupUpdated(const QVariantMap &update);

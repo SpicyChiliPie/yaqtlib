@@ -52,6 +52,7 @@ signals:
     void sponsoredMessagesReceived(qlonglong chatId, const QVariantList &messages, int messagesBetween);
     void newMessageReceived(qlonglong chatId, const QVariantMap &message);
     void messageReceived(qlonglong chatId, qlonglong messageId, const QVariantMap &message, const QString &extra);
+    void richMessageReceived(const QVariantMap &richMessage, const QVariant &extra);
     void messageSendSucceeded(qlonglong chatId, qlonglong oldMessageId, qlonglong messageId, const QVariantMap &message);
     void activeNotificationsUpdated(const QVariantList &notificationGroups);
     void notificationGroupUpdated(const QVariantMap &update);
@@ -203,6 +204,7 @@ private:
         {"sponsoredMessages", &TDLibReceiver::processSponsoredMessages},
         {"updateNewMessage", &TDLibReceiver::processUpdateNewMessage},
         {"message", &TDLibReceiver::processMessage},
+        {"richMessage", &TDLibReceiver::processRichMessage},
         {"messageLinkInfo", &TDLibReceiver::processMessageLinkInfo},
         {"updateMessageSendSucceeded", &TDLibReceiver::processMessageSendSucceeded},
         {"updateActiveNotifications", &TDLibReceiver::processUpdateActiveNotifications},
@@ -362,6 +364,7 @@ private:
     void processSponsoredMessages(const QVariantMap &data);
     void processUpdateNewMessage(const QVariantMap &data);
     void processMessage(const QVariantMap &data);
+    void processRichMessage(const QVariantMap &data);
     void processMessageLinkInfo(const QVariantMap &data);
     void processMessageSendSucceeded(const QVariantMap &data);
     void processUpdateActiveNotifications(const QVariantMap &data);

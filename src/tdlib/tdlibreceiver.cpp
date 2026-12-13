@@ -64,11 +64,85 @@ namespace {
     const QString TYPE_DICE_STICKERS_SLOT_MACHINE("diceStickersSlotMachine");
     const QString TYPE_MESSAGE_VOICE_NOTE("messageVoiceNote");
     const QString TYPE_VOICE_NOTE("voiceNote");
+    const QString TYPE_MESSAGE_RICH_MESSAGE("messageRichMessage");
+    const QString TYPE_RICH_MESSAGE("richMessage");
+    const QString TYPE_PAGE_BLOCK_LIST("pageBlockList");
+    const QString TYPE_PAGE_BLOCK_BLOCK_QUOTE("pageBlockBlockQuote");
+    const QString TYPE_PAGE_BLOCK_DETAILS("pageBlockDetails");
+    const QString TYPE_PAGE_BLOCK_COLLAGE("pageBlockCollage");
+    const QString TYPE_PAGE_BLOCK_SLIDESHOW("pageBlockSlideshow");
+    const QString TYPE_PAGE_BLOCK_EMBEDDED_POST("pageBlockEmbeddedPost");
+    const QString TYPE_PAGE_BLOCK_VOICE_NOTE("pageBlockVoiceNote");
+    const QString BLOCKS("blocks");
 
     constexpr bool isSafeInt54(qlonglong value) {
         constexpr qlonglong INT54_MAX = static_cast<qlonglong>(1ULL << 53) - 1;
         constexpr qlonglong INT54_MIN = -INT54_MAX;
         return value >= INT54_MIN && value <= INT54_MAX;
+    }
+
+    // Cleans up nested blocks of a rich message (e.g. decodes voice note waveforms)
+    QVariantList cleanupRichMessageBlocks(const QVariantList &blocks, bool *updated) {
+        QVariantList result;
+        result.reserve(blocks.size());
+        bool anythingChanged = false;
+
+        for (const QVariant &blockVariant : blocks) {
+            QVariantMap block = blockVariant.toMap();
+            const QString type = block.value(_TYPE).toString();
+            bool blockChanged = false;
+
+            if (type == TYPE_PAGE_BLOCK_VOICE_NOTE) {
+                bool voiceNoteChanged = false;
+                const QVariantMap voiceNote = TDLibReceiver::cleanupMap(block.value(VOICE_NOTE).toMap(), &voiceNoteChanged);
+                if (voiceNoteChanged) {
+                    block.insert(VOICE_NOTE, voiceNote);
+                    blockChanged = true;
+                }
+            } else if (type == TYPE_PAGE_BLOCK_COLLAGE || type == TYPE_PAGE_BLOCK_SLIDESHOW
+                       || type == TYPE_PAGE_BLOCK_BLOCK_QUOTE || type == TYPE_PAGE_BLOCK_DETAILS
+                       || type == TYPE_PAGE_BLOCK_EMBEDDED_POST) {
+                bool blocksChanged = false;
+                const QVariantList nestedBlocks = cleanupRichMessageBlocks(block.value(BLOCKS).toList(), &blocksChanged);
+                if (blocksChanged) {
+                    block.insert(BLOCKS, nestedBlocks);
+                    blockChanged = true;
+                }
+            } else if (type == TYPE_PAGE_BLOCK_LIST) {
+                const QVariantList items = block.value("items").toList();
+                QVariantList newItems;
+                newItems.reserve(items.size());
+                bool itemsChanged = false;
+
+                for (const QVariant &itemVariant : items) {
+                    QVariantMap item = itemVariant.toMap();
+                    bool itemBlocksChanged = false;
+                    const QVariantList itemBlocks = cleanupRichMessageBlocks(item.value(BLOCKS).toList(), &itemBlocksChanged);
+                    if (itemBlocksChanged) {
+                        item.insert(BLOCKS, itemBlocks);
+                        newItems.append(item);
+                        itemsChanged = true;
+                    } else {
+                        newItems.append(itemVariant);
+                    }
+                }
+
+                if (itemsChanged) {
+                    block.insert("items", newItems);
+                    blockChanged = true;
+                }
+            }
+
+            if (blockChanged) {
+                anythingChanged = true;
+                result.append(block);
+            } else {
+                result.append(blockVariant);
+            }
+        }
+
+        if (updated) *updated = anythingChanged;
+        return result;
     }
 
     QVariant getOptionValue(const QVariantMap &optionValue) {
@@ -353,6 +427,12 @@ void TDLibReceiver::processMessage(const QVariantMap &data) {
     const QString extra = data.value(_EXTRA).toString();
     LOG("Received message" << chatId << messageId << extra);
     emit messageReceived(chatId, messageId, cleanupMap(data), extra);
+}
+
+void TDLibReceiver::processRichMessage(const QVariantMap &data) {
+    const QVariant extra = data.value(_EXTRA);
+    LOG("Received rich message" << extra);
+    emit richMessageReceived(cleanupMap(data), extra);
 }
 
 void TDLibReceiver::processMessageLinkInfo(const QVariantMap &data) {
@@ -913,6 +993,24 @@ const QVariantMap TDLibReceiver::cleanupMap(const QVariantMap& map, bool *update
 
         if (updated) *updated = true;
         return voiceNote;
+    } else if (type == TYPE_MESSAGE_RICH_MESSAGE) {
+        bool cleaned = false;
+        const QVariantMap richMessage(cleanupMap(map.value(MESSAGE).toMap(), &cleaned));
+        if (cleaned) {
+            QVariantMap content(map);
+            content.insert(MESSAGE, richMessage);
+            if (updated) *updated = true;
+            return content;
+        }
+    } else if (type == TYPE_RICH_MESSAGE) {
+        bool cleaned = false;
+        const QVariantList blocks(cleanupRichMessageBlocks(map.value(BLOCKS).toList(), &cleaned));
+        if (cleaned) {
+            QVariantMap richMessage(map);
+            richMessage.insert(BLOCKS, blocks);
+            if (updated) *updated = true;
+            return richMessage;
+        }
     }
     if (updated) *updated = false;
     return map;
